@@ -174,7 +174,8 @@ run_spin() {
 # Show the lines of a log most likely to explain a failure.
 show_failure_lines() { # LOGFILE MAXLINES
   local log="$1" max="$2" lines
-  lines=$(grep -v '^::step::' "$log" | grep -i -E 'error|fatal|failed|undefined|cannot|not found|no such|denied|FAIL' | tail -n "$max")
+  lines=$(grep -v '^::step::' "$log" | grep -v -E '^-- (Looking for|Performing Test)' \
+    | grep -i -E -A3 'error|fatal|undefined|cannot|could not|no such|denied|FAIL:' | grep -v '^--$' | tail -n "$max")
   [ -z "$lines" ] && lines=$(grep -v '^::step::' "$log" | tail -n "$max")
   printf '%s\n' "$lines" | while IFS= read -r l; do
     printf '    %s%s%s\n' "$C_DIM" "$(fit "$l" $((COLS - 6)))" "$C_RESET"
@@ -440,7 +441,7 @@ fi
 note "First build takes about 10-20 minutes (OpenSSL and chiaki-ng). Later builds only redo what changed."
 note "Full log: $BUILD_LOG"
 
-EXPECTED_STEPS=10   # bootstrap 2 + native libraries 5 + app 3
+EXPECTED_STEPS=11   # bootstrap 2 + native libraries 6 + app 3
 BUILD_T0=$(date +%s)
 ( cd "$SRC" && ./scripts/build.sh ) > "$BUILD_LOG" 2>&1 &
 BG_PID=$!
@@ -467,7 +468,7 @@ while kill -0 "$BG_PID" 2>/dev/null; do
   PCT=$((DONE * 100 / EXPECTED_STEPS))
   DETAIL="${CUR:-Starting}"
   case "$CUR" in
-    Compiling*|Building\ Opus*)
+    Compiling*|Building\ Opus*|Building\ libevent*)
       NJ=$(tail -n 30 "$BUILD_LOG" 2>/dev/null | grep -o '^\[[0-9]*/[0-9]*\]' | tail -1 | tr -d '[]')
       if [ -n "$NJ" ]; then
         X=${NJ%/*}; Y=${NJ#*/}

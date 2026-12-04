@@ -58,8 +58,8 @@ open build/Earshot.app
 
 | Script | Does |
 | --- | --- |
-| `scripts/bootstrap.sh` | Fetches submodules; installs CMake, Ninja and protobuf into a private `.tools/` venv (no Homebrew) |
-| `scripts/build-chiaki.sh` | Builds OpenSSL, Opus and libchiaki as static arm64 libraries |
+| `scripts/bootstrap.sh` | Fetches submodules; installs CMake, Ninja, protobuf and protoc (via grpcio-tools) into a private `.tools/` venv (no Homebrew) |
+| `scripts/build-chiaki.sh` | Builds OpenSSL, Opus, libevent and libchiaki as static arm64 libraries |
 | `scripts/build-app.sh` | Compiles the Swift app with `swiftc` and signs it ad-hoc |
 
 `project.yml` is kept for anyone who prefers working in Xcode via XcodeGen.
@@ -76,7 +76,7 @@ Stats/          Latency/jitter/loss model with rolling history
 Settings/       User preferences (@AppStorage)
 scripts/        Build scripts; scripts/tests/ holds the test suite
 Tests/          Swift unit tests
-Vendor/         Submodules: chiaki-ng, Opus, OpenSSL (pinned)
+Vendor/         Submodules: chiaki-ng, Opus, OpenSSL, libevent (pinned)
 docs/           Plan and research notes
 ```
 

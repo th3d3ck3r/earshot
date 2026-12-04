@@ -1,7 +1,8 @@
 #!/bin/bash
 # Build the native libraries Earshot links, all as static arm64 libraries:
-#   OpenSSL (Vendor/openssl) -> build/deps
-#   Opus    (Vendor/opus)    -> build/deps
+#   OpenSSL  (Vendor/openssl)  -> build/deps
+#   Opus     (Vendor/opus)     -> build/deps
+#   libevent (Vendor/libevent) -> build/deps
 #   libchiaki (Vendor/chiaki-ng, lib only: no GUI, no CLI, no video decoder)
 #     -> build/chiaki-install
 # Incremental: OpenSSL and Opus rebuild only when their submodule commit changes;
@@ -67,6 +68,39 @@ else
   echo "::step::Opus up to date"
 fi
 
+# --- libevent ---------------------------------------------------------------
+LIBEVENT_SRC="$ROOT/Vendor/libevent"
+LIBEVENT_STAMP="$DEPS/.libevent-$(commit_of "$LIBEVENT_SRC")"
+if [ ! -f "$LIBEVENT_STAMP" ]; then
+  echo "::step::Building libevent"
+  cmake -S "$LIBEVENT_SRC" -B "$BUILD/libevent-obj" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_OSX_ARCHITECTURES=arm64 \
+    -DCMAKE_OSX_SYSROOT="$SDK" \
+    -DCMAKE_INSTALL_PREFIX="$DEPS" \
+    -DEVENT__LIBRARY_TYPE=STATIC \
+    -DEVENT__DISABLE_OPENSSL=ON \
+    -DEVENT__DISABLE_MBEDTLS=ON \
+    -DEVENT__DISABLE_TESTS=ON \
+    -DEVENT__DISABLE_SAMPLES=ON \
+    -DEVENT__DISABLE_BENCHMARK=ON \
+    -DEVENT__DISABLE_REGRESS=ON
+  cmake --build "$BUILD/libevent-obj"
+  cmake --install "$BUILD/libevent-obj"
+  # chiaki-ng asks for "libevent"; the package ships "LibeventConfig.cmake".
+  # Add lowercase aliases so it is found on case-sensitive disks too.
+  LE_CFG="$DEPS/lib/cmake/libevent"
+  printf 'include("${CMAKE_CURRENT_LIST_DIR}/LibeventConfig.cmake")\n' > "$LE_CFG/libeventConfig.cmake.tmp"
+  printf 'include("${CMAKE_CURRENT_LIST_DIR}/LibeventConfigVersion.cmake")\n' > "$LE_CFG/libeventConfigVersion.cmake.tmp"
+  [ -e "$LE_CFG/libeventConfig.cmake" ] || mv "$LE_CFG/libeventConfig.cmake.tmp" "$LE_CFG/libeventConfig.cmake"
+  [ -e "$LE_CFG/libeventConfigVersion.cmake" ] || mv "$LE_CFG/libeventConfigVersion.cmake.tmp" "$LE_CFG/libeventConfigVersion.cmake"
+  rm -f "$LE_CFG"/*.tmp
+  rm -f "$DEPS"/.libevent-*
+  touch "$LIBEVENT_STAMP"
+else
+  echo "::step::libevent up to date"
+fi
+
 # --- libchiaki --------------------------------------------------------------
 echo "::step::Configuring chiaki-ng"
 CHIAKI_OBJ="$BUILD/chiaki"
@@ -79,6 +113,9 @@ cmake -S "$ROOT/Vendor/chiaki-ng" -B "$CHIAKI_OBJ" -G Ninja \
   -DCMAKE_PREFIX_PATH="$DEPS" \
   -DOPENSSL_ROOT_DIR="$DEPS" \
   -DOPENSSL_USE_STATIC_LIBS=ON \
+  -Dlibevent_DIR="$DEPS/lib/cmake/libevent" \
+  -DPROTOC="$TOOLS/venv/bin/protoc" \
+  -DPKG_CONFIG_EXECUTABLE=IGNORE \
   -DPython3_EXECUTABLE="$TOOLS/venv/bin/python3" \
   -DPYTHON_EXECUTABLE="$TOOLS/venv/bin/python3" \
   -DCHIAKI_ENABLE_GUI=OFF \
@@ -103,7 +140,10 @@ mkdir -p "$PREFIX/include" "$PREFIX/lib"
 cp -R "$ROOT/Vendor/chiaki-ng/lib/include/chiaki" "$PREFIX/include/"
 # Static libraries produced by the chiaki-ng build (libchiaki plus bundled third-party libs).
 find "$CHIAKI_OBJ" -name "*.a" -not -path "*/test*" -exec cp {} "$PREFIX/lib/" \;
-cp "$DEPS"/lib/*.a "$PREFIX/lib/"
+# libevent.a duplicates libevent_core.a + libevent_extra.a; link only the split ones.
+for a in "$DEPS"/lib/*.a; do
+  [ "$(basename "$a")" = "libevent.a" ] || cp "$a" "$PREFIX/lib/"
+done
 # Headers generated during the build (protobuf) and third-party headers chiaki's headers include.
 find "$CHIAKI_OBJ" -name "*.pb.h" -exec cp {} "$PREFIX/include/" \;
 for d in $(find "$CHIAKI_OBJ" -type d -name include -not -path "*/test*"); do

@@ -7,3 +7,6 @@
 [submodule "Vendor/openssl"]
 	path = Vendor/openssl
 	url = https://github.com/openssl/openssl.git
+[submodule "Vendor/libevent"]
+	path = Vendor/libevent
+	url = https://github.com/libevent/libevent.git
