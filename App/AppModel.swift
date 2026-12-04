@@ -14,7 +14,9 @@ final class AppModel: StreamSessionDelegate {
 
     @ObservationIgnored let audio: AudioEngine
     @ObservationIgnored let input = InputManager()
-    @ObservationIgnored private(set) lazy var session = StreamSession(audio: audio)
+    @ObservationIgnored let feedback = DualSenseFeedback()
+    @ObservationIgnored private(set) lazy var session = StreamSession(audio: audio, feedback: feedback)
+    let registration = Registration()
 
     var controllerName: String? { input.activeControllerName }
     var controllerBattery: Float? { input.batteryLevel }
@@ -27,6 +29,18 @@ final class AppModel: StreamSessionDelegate {
         selected = consoles.first
         input.onStateChange = { [weak self] state in self?.session.send(state) }
         input.start()
+        registration.onPaired = { [weak self] record in self?.add(record) }
+    }
+
+    func add(_ record: ConsoleRecord) {
+        consoles.removeAll { $0.host == record.host }
+        consoles.append(record)
+        ConsoleStore.save(consoles)
+        selected = record
+    }
+
+    func wake() {
+        if let selected { Registration.wake(selected) }
     }
 
     func connect() {
@@ -64,10 +78,6 @@ final class AppModel: StreamSessionDelegate {
         stats.stop()
         status = .idle
         lastError = reason
-    }
-
-    func session(_ session: StreamSession, rumbleLeft left: UInt8, right: UInt8) {
-        // TODO(Phase 2): forward to GCController.haptics via Core Haptics.
     }
 }
 

@@ -18,6 +18,11 @@ enum Prefs {
     static let responseCurve = "responseCurve"
     static let deadzone = "deadzone"
     static let connectAtLogin = "connectAtLogin"
+    static let adaptiveTriggers = "adaptiveTriggers"
+    static let hapticsEnabled = "hapticsEnabled"
+    static let rumbleEnabled = "rumbleEnabled"
+    static let feedbackIntensity = "feedbackIntensity"
+    static let psnAccountID = "psnAccountID"
 }
 
 extension Color {

@@ -11,7 +11,7 @@ final class InputManager {
     private var padState = ChiakiControllerState()
     private var keysDown = Set<GCKeyCode>()
     private var mouseStick = SIMD2<Float>(0, 0)
-    private var mouseButtons = (left: false, right: false)
+    private var mouseButtons = (left: false, right: false, middle: false)
     private var decayTimer: Timer?
 
     func start() {
@@ -97,6 +97,8 @@ final class InputManager {
         }
         mouse.mouseInput?.leftButton.pressedChangedHandler = { [weak self] _, _, p in self?.mouseButtons.left = p; self?.emit() }
         mouse.mouseInput?.rightButton?.pressedChangedHandler = { [weak self] _, _, p in self?.mouseButtons.right = p; self?.emit() }
+        // Middle click (or scroll-wheel press) = right stick click, R3.
+        mouse.mouseInput?.middleButton?.pressedChangedHandler = { [weak self] _, _, p in self?.mouseButtons.middle = p; self?.emit() }
     }
 
     // MARK: Merge and send
@@ -115,6 +117,7 @@ final class InputManager {
         }
         if mouseButtons.left { s.r2_state = 255 }
         if mouseButtons.right { s.l2_state = 255 }
+        if mouseButtons.middle { s.buttons |= mapping.middleMouse.rawValue }
         onStateChange?(s)
     }
 
@@ -142,7 +145,10 @@ struct InputMapping {
     var mouseDecay: Float = 0.85
     var curve: ResponseCurve = .smooth
     var up: GCKeyCode = .keyW, down: GCKeyCode = .keyS, left: GCKeyCode = .keyA, right: GCKeyCode = .keyD
+    var middleMouse: ChiakiControllerButton = CHIAKI_CONTROLLER_BUTTON_R3
     var keyToButton: [GCKeyCode: ChiakiControllerButton] = [
+        .leftShift: CHIAKI_CONTROLLER_BUTTON_L3,   // left stick click (sprint in most games)
+        .keyV: CHIAKI_CONTROLLER_BUTTON_R3,        // right stick click, also on middle mouse
         .spacebar: CHIAKI_CONTROLLER_BUTTON_CROSS,
         .keyC: CHIAKI_CONTROLLER_BUTTON_MOON,
         .keyR: CHIAKI_CONTROLLER_BUTTON_BOX,

@@ -25,7 +25,8 @@ Gate: stable session without decoding, and Mac audio within ~50 ms of the TV pic
 ## Phase 1: minimal app (2–3 weeks)
 
 - [ ] `build-chiaki.sh` produces a linkable libchiaki for arm64
-- [ ] Discovery, PIN registration, PSN login, Keychain storage
+- [x] Discovery and PIN pairing (`Registration`, `PairSheet`); Wake-on-LAN
+- [ ] PSN sign-in to fetch the account ID automatically; regist keys in Keychain
 - [ ] Session start/stop, video dropped, audio playing (`StreamSession`, `AudioEngine`)
 - [ ] Controller input (`InputManager`)
 - [ ] Menu bar UI and stats window wired to real data
@@ -34,7 +35,8 @@ Gate: stable session without decoding, and Mac audio within ~50 ms of the TV pic
 
 - [ ] Real packet-loss stat from `ChiakiPacketStats`
 - [ ] Full button remapping UI; keyboard/mouse rebinding
-- [ ] DualSense haptics, adaptive triggers, rumble, light bar
+- [x] First pass: adaptive triggers, rumble, DualSense haptics over USB (`DualSenseFeedback`)
+- [ ] Test trigger effects game by game; confirm haptics stream format; light bar
 - [ ] Mic upstream, Wake-on-LAN, connect at login
 - [ ] Notarized build, Sparkle updates, Homebrew cask
 

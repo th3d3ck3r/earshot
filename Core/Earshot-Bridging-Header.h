@@ -7,4 +7,5 @@
 #include <chiaki/controller.h>
 #include <chiaki/opusdecoder.h>
 #include <chiaki/discovery.h>
+#include <chiaki/discoveryservice.h>
 #include <chiaki/regist.h>

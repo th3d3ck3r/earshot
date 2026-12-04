@@ -53,6 +53,9 @@ struct MenuContent: View {
                 Text(model.selected?.host ?? "Register one in Settings").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
+            if model.status != .streaming, model.selected != nil {
+                Button("Wake") { model.wake() }.buttonStyle(.bordered)
+            }
             Button(model.status == .streaming ? "Disconnect" : "Connect") {
                 model.status == .streaming ? model.disconnect() : model.connect()
             }

@@ -17,6 +17,7 @@ targets:
       - Core
       - Audio
       - Input
+      - Feedback
       - Stats
       - Settings
     info:

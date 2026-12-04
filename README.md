@@ -16,8 +16,9 @@ Pre-alpha. Phase 0 (prove the idea on stock chiaki-ng) is next. See [docs/PLAN.m
 - Live stats with sparklines: round-trip ping, audio delay, jitter, packet loss
 - Adaptive audio jitter buffer: Tight / Balanced / Safe presets
 - Controllers via Apple's GameController framework: DualSense, DualShock 4, Xbox, MFi
-- Keyboard + mouse mapping (mouse drives the right stick)
-- DualSense haptics and adaptive triggers
+- Keyboard + mouse mapping (mouse drives the right stick; middle click or V = R3, Left Shift = L3)
+- DualSense adaptive triggers (USB or Bluetooth) and haptics (USB); rumble for other pads
+- Pair with the console's 8-digit PIN, find it on the network, wake it from rest
 - Customizable look: accent colour, appearance, stats layout, window opacity
 - Wake-on-LAN, PIN registration, optional microphone for party chat
 
@@ -53,6 +54,7 @@ App/            SwiftUI app entry, menu bar, stats window, settings
 Core/           Bridging header + Swift wrapper around chiaki-ng's session
 Audio/          Jitter buffer and AVAudioEngine output
 Input/          GameController, keyboard and mouse to controller state
+Feedback/       Adaptive triggers, rumble, DualSense haptics
 Stats/          Latency/jitter/loss model with rolling history
 Settings/       User preferences (@AppStorage)
 scripts/        Bootstrap and libchiaki build scripts

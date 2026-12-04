@@ -14,7 +14,6 @@ struct ConsoleRecord: Codable, Hashable, Identifiable {
 protocol StreamSessionDelegate: AnyObject {
     func sessionDidConnect(_ session: StreamSession)
     func session(_ session: StreamSession, didQuitWithReason reason: String)
-    func session(_ session: StreamSession, rumbleLeft left: UInt8, right: UInt8)
 }
 
 /// Wraps a chiaki-ng session. Video is requested at the lowest preset and dropped
@@ -22,6 +21,7 @@ protocol StreamSessionDelegate: AnyObject {
 final class StreamSession {
     weak var delegate: StreamSessionDelegate?
     let audio: AudioEngine
+    let feedback: DualSenseFeedback
 
     // C structs live on the heap so their addresses stay fixed for chiaki's threads.
     private let session = UnsafeMutablePointer<ChiakiSession>.allocate(capacity: 1)
@@ -30,8 +30,9 @@ final class StreamSession {
     private var hostCString: UnsafeMutablePointer<CChar>?
     private var running = false
 
-    init(audio: AudioEngine) {
+    init(audio: AudioEngine, feedback: DualSenseFeedback) {
         self.audio = audio
+        self.feedback = feedback
         chiaki_log_init(log, UInt32(CHIAKI_LOG_ERROR.rawValue | CHIAKI_LOG_WARNING.rawValue | CHIAKI_LOG_INFO.rawValue), { level, msg, _ in
             if let msg { NSLog("[chiaki] %s", msg) }
         }, nil)
@@ -85,6 +86,21 @@ final class StreamSession {
         chiaki_opus_decoder_get_sink(opus, &sink)
         chiaki_session_set_audio_sink(session, &sink)
 
+        // DualSense haptics: a separate low-rate PCM stream for the pad's actuators.
+        var hapticsSink = ChiakiAudioSink()
+        hapticsSink.user = me
+        hapticsSink.header_cb = { header, user in
+            guard let header, let user else { return }
+            let me = Unmanaged<StreamSession>.fromOpaque(user).takeUnretainedValue()
+            me.feedback.haptics.configure(channels: Int(header.pointee.channels), sampleRate: Double(header.pointee.rate))
+        }
+        hapticsSink.frame_cb = { buf, size, user in
+            guard let buf, let user else { return }
+            let me = Unmanaged<StreamSession>.fromOpaque(user).takeUnretainedValue()
+            if me.feedback.hapticsEnabled { me.feedback.haptics.enqueue(buf, count: size) }
+        }
+        chiaki_session_set_haptics_sink(session, &hapticsSink)
+
         chiaki_session_set_event_cb(session, { event, user in
             guard let event, let user else { return }
             let me = Unmanaged<StreamSession>.fromOpaque(user).takeUnretainedValue()
@@ -105,6 +121,8 @@ final class StreamSession {
         chiaki_session_join(session)
         chiaki_session_fini(session)
         chiaki_opus_decoder_fini(opus)
+        feedback.haptics.stop()
+        feedback.resetTriggers()
         free(hostCString); hostCString = nil
         running = false
     }
@@ -128,9 +146,16 @@ final class StreamSession {
             DispatchQueue.main.async { self.delegate?.session(self, didQuitWithReason: "Session ended") }
         case CHIAKI_EVENT_RUMBLE:
             let r = event.rumble
-            DispatchQueue.main.async { self.delegate?.session(self, rumbleLeft: r.left, right: r.right) }
+            DispatchQueue.main.async { self.feedback.rumble(left: r.left, right: r.right) }
+        case CHIAKI_EVENT_TRIGGER_EFFECTS:
+            var t = event.trigger_effects
+            let left = withUnsafeBytes(of: &t.left) { Array($0) }
+            let right = withUnsafeBytes(of: &t.right) { Array($0) }
+            DispatchQueue.main.async {
+                self.feedback.applyTriggerEffects(typeLeft: t.type_left, left: left, typeRight: t.type_right, right: right)
+            }
         default:
-            break // TRIGGER_EFFECTS, LED_COLOR, HAPTIC_INTENSITY: Phase 2
+            break // LED_COLOR, HAPTIC_INTENSITY, TRIGGER_INTENSITY: later
         }
     }
 
