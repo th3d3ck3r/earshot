@@ -11,7 +11,14 @@ struct MenuContent: View {
         VStack(alignment: .leading, spacing: 12) {
             header
             consoleCard
-            if model.status == .streaming { statsTiles }
+            if model.status == .streaming {
+                statsTiles
+                if !model.stats.deviceName.isEmpty {
+                    Text("Buffer \(Int(model.stats.bufferMs)) ms + \(model.stats.deviceName) \(Int(model.stats.deviceMs)) ms")
+                        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+            }
             Divider()
             row("Controller", model.controllerName.map { name in
                 model.controllerBattery.map { "\(name) · \(Int($0 * 100))%" } ?? name
@@ -25,6 +32,14 @@ struct MenuContent: View {
                 .labelsHidden()
                 .onChange(of: preset) { _, new in model.setPreset(BufferPreset(rawValue: new) ?? .tight) }
             }
+            Toggle(isOn: Binding(get: { model.gameModeActive }, set: { _ in model.toggleGameMode() })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Game Mode")
+                    Text(model.stats.deviceIsBluetooth ? "Cuts AirPods / Bluetooth delay (full screen on this Mac)" : "Lower Bluetooth latency (full screen on this Mac)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .toggleStyle(.switch)
             Divider()
             Button("Show stats window") { openWindow(id: "stats") }.keyboardShortcut("s")
             Button("Settings…") { openSettings() }.keyboardShortcut(",")

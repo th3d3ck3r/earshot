@@ -35,6 +35,12 @@ final class StatsModel {
     var loss = Metric(id: "loss", label: "Packet loss", unit: "%", thresholds: (0.5, 2))
 
     var all: [Metric] { [ping, audioDelay, jitter, loss] }
+
+    /// Audio delay split: time in Earshot's buffer vs. time the output device adds.
+    var bufferMs: Double = 0
+    var deviceMs: Double = 0
+    var deviceName: String = ""
+    var deviceIsBluetooth = false
     var overall: Health {
         let h = all.map(\.health)
         return h.contains(.poor) ? .poor : h.contains(.fair) ? .fair : .good
@@ -55,7 +61,11 @@ final class StatsModel {
                 self.jitter.push(prev + (abs(rtt - last) - prev) / 16)
             }
             self.lastPing = rtt
-            self.audioDelay.push(audio.buffer.depthMs + audio.outputLatencyMs)
+            self.bufferMs = audio.bufferMs
+            self.deviceMs = audio.deviceLatencyMs
+            self.deviceName = audio.currentDevice?.name ?? ""
+            self.deviceIsBluetooth = audio.currentDevice?.isBluetooth ?? false
+            self.audioDelay.push(self.bufferMs + self.deviceMs)
             // TODO: read session->stream_connection.packet_stats (ChiakiPacketStats) for real loss.
             self.loss.push(0)
             audio.buffer.relax()

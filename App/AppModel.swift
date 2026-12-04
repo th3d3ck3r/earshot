@@ -2,6 +2,7 @@ import Foundation
 import GameController
 import Observation
 import QuartzCore
+import SwiftUI
 
 enum ConnectionStatus: String { case idle = "Not connected", connecting = "Connecting…", streaming = "Streaming", error = "Error" }
 
@@ -23,6 +24,8 @@ final class AppModel: StreamSessionDelegate {
     let feedback: DualSenseFeedback
     let session: StreamSession
     let registration = Registration()
+    let gameModeWindow = GameModeWindowController()
+    var gameModeActive = false
 
     var controllerName: String? { input.activeControllerName }
     var controllerBattery: Float? { input.batteryLevel }
@@ -30,7 +33,8 @@ final class AppModel: StreamSessionDelegate {
     init() {
         _ = chiaki_lib_init()
         let preset = BufferPreset(rawValue: UserDefaults.standard.string(forKey: Prefs.bufferPreset) ?? "") ?? .tight
-        let audio = AudioEngine(preset: preset)
+        let uid = UserDefaults.standard.string(forKey: Prefs.outputDeviceUID)
+        let audio = AudioEngine(preset: preset, outputUID: (uid?.isEmpty ?? true) ? nil : uid)
         let feedback = DualSenseFeedback()
         self.audio = audio
         self.feedback = feedback
@@ -52,6 +56,7 @@ final class AppModel: StreamSessionDelegate {
         }
         input.start()
         registration.onPaired = { [weak self] record in self?.add(record) }
+        gameModeWindow.onChange = { [weak self] active in self?.gameModeActive = active }
     }
 
     func add(_ record: ConsoleRecord) {
@@ -59,6 +64,22 @@ final class AppModel: StreamSessionDelegate {
         consoles.append(record)
         ConsoleStore.save(consoles)
         selected = record
+    }
+
+    func toggleGameMode() {
+        if gameModeWindow.isActive {
+            gameModeWindow.exit()
+        } else {
+            let hex = UserDefaults.standard.string(forKey: Prefs.accentHex) ?? "#8AA4FF"
+            gameModeWindow.enter(model: self, accent: Color(hex: hex))
+        }
+    }
+
+    /// nil or "" = follow the system default output.
+    func selectOutput(uid: String?) {
+        let value = (uid?.isEmpty ?? true) ? nil : uid
+        UserDefaults.standard.set(value ?? "", forKey: Prefs.outputDeviceUID)
+        audio.selectOutput(uid: value)
     }
 
     func wake() {

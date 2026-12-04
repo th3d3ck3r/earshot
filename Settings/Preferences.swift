@@ -24,6 +24,7 @@ enum Prefs {
     static let feedbackIntensity = "feedbackIntensity"
     static let psnAccountID = "psnAccountID"
     static let showController = "showController"
+    static let outputDeviceUID = "outputDeviceUID"   // empty = system default
 }
 
 extension Color {

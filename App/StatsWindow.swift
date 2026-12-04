@@ -43,6 +43,12 @@ struct StatsWindow: View {
                 }
                 .padding(.vertical, 10)
             }
+            if !stats.deviceName.isEmpty {
+                Text("Audio delay = Earshot buffer \(Int(stats.bufferMs)) ms + \(stats.deviceName) \(Int(stats.deviceMs)) ms")
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 6)
+            }
             if showController {
                 Divider()
                 ControllerView(state: model.liveState, kind: model.controllerKind, glyphs: model.glyphs, accent: Color(hex: accentHex))

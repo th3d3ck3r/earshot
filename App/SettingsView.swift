@@ -7,7 +7,7 @@ struct SettingsView: View {
             LookSettings().tabItem { Label("Look", systemImage: "paintpalette") }
             ControllerSettings(model: model).tabItem { Label("Controller", systemImage: "gamecontroller") }
             KeyboardMouseSettings().tabItem { Label("Keyboard & mouse", systemImage: "keyboard") }
-            AudioSettings().tabItem { Label("Audio", systemImage: "speaker.wave.2") }
+            AudioSettings(model: model).tabItem { Label("Audio", systemImage: "speaker.wave.2") }
             ConsoleSettings(model: model).tabItem { Label("Consoles", systemImage: "tv") }
         }
         .frame(width: 560, height: 420)
@@ -114,12 +114,25 @@ struct KeyboardMouseSettings: View {
 }
 
 struct AudioSettings: View {
+    let model: AppModel
+    @AppStorage(Prefs.outputDeviceUID) private var outputUID = ""
+    @State private var devices: [OutputDevice] = []
     @AppStorage(Prefs.bufferPreset) private var preset = BufferPreset.tight.rawValue
     @AppStorage(Prefs.volumeBoostDB) private var boost = 0.0
     @AppStorage(Prefs.remindMuteTV) private var remind = true
     @AppStorage(Prefs.micEnabled) private var mic = false
     var body: some View {
         Form {
+            Section {
+                Picker("Output", selection: $outputUID) {
+                    Text("System default").tag("")
+                    ForEach(devices) { d in Text(label(d)).tag(d.uid) }
+                }
+                .onChange(of: outputUID) { _, uid in model.selectOutput(uid: uid) }
+            } footer: {
+                Text("Lowest delay: wired headphones, or headphones plugged into a DualSense connected by USB. AirPods and other Bluetooth headphones add 100–200 ms; turn on Game Mode from the menu to cut that.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Picker("Buffer preset", selection: $preset) { ForEach(BufferPreset.allCases) { Text($0.rawValue).tag($0.rawValue) } }
             Text("Tight: lowest delay, may crackle on Wi-Fi. Balanced: grows on dropouts, shrinks back. Safe: steady sound on busy networks.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -128,6 +141,12 @@ struct AudioSettings: View {
             Toggle("Microphone for party chat", isOn: $mic)
         }
         .formStyle(.grouped)
+        .onAppear { devices = OutputDevices.all() }
+    }
+
+    private func label(_ d: OutputDevice) -> String {
+        if d.isDualSense { return "DualSense headphone jack (USB)" }
+        return d.isBluetooth ? "\(d.name) (Bluetooth)" : d.name
     }
 }
 

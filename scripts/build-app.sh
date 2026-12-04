@@ -72,6 +72,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
   <key>LSMinimumSystemVersion</key><string>$MIN_OS</string>
   <key>LSUIElement</key><true/>
+  <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+  <key>GCSupportsGameMode</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Earshot sends your voice to party chat when the microphone is turned on.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Earshot finds and connects to your PlayStation on the local network.</string>
 </dict>
