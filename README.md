@@ -42,7 +42,7 @@ Headphones ◀── AudioEngine ◀── jitter buffer ◀── Opus decoder 
 
 ## Build
 
-Easiest: download the one-click builder, put it in an empty folder and double-click it.
+Easiest: download [`build-earshot.command`](build-earshot.command), put it in an empty folder (no spaces in the path) and double-click it. It checks your Mac, clones this repo with submodules, builds, runs the tests and offers to install the app.
 
 From a clone:
 
