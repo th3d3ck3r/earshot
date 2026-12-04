@@ -15,7 +15,8 @@ final class AudioMeter {
 
     @ObservationIgnored private weak var audio: AudioEngine?
     @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var peakAgeL = 0, peakAgeR = 0
+    @ObservationIgnored private var peakAgeL = 0
+    @ObservationIgnored private var peakAgeR = 0
 
     func start(_ audio: AudioEngine) {
         self.audio = audio

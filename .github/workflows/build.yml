@@ -28,17 +28,31 @@ jobs:
         id: subs
         run: echo "hash=$(git submodule status --recursive | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
-      - name: Cache private tools and native libraries
-        uses: actions/cache@v4
+      - name: Restore private tools and native libraries
+        id: cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             .tools
             build/deps
-            build/openssl-obj
           key: deps-${{ runner.os }}-${{ runner.arch }}-${{ steps.subs.outputs.hash }}-${{ hashFiles('scripts/bootstrap.sh', 'scripts/build-chiaki.sh') }}
 
-      - name: Build
-        run: ./scripts/build.sh
+      - name: Build native libraries (OpenSSL, Opus, libevent, chiaki-ng)
+        run: |
+          ./scripts/bootstrap.sh
+          ./scripts/build-chiaki.sh
+
+      - name: Save private tools and native libraries
+        if: always() && steps.cache.outputs.cache-hit != 'true' && hashFiles('build/deps/lib/libssl.a') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .tools
+            build/deps
+          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ steps.subs.outputs.hash }}-${{ hashFiles('scripts/bootstrap.sh', 'scripts/build-chiaki.sh') }}
+
+      - name: Build app
+        run: ./scripts/build-app.sh
 
       - name: Run tests
         run: |
