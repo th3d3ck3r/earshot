@@ -112,7 +112,7 @@ final class Registration {
         info.host = UnsafePointer(hostCString)
         info.broadcast = false
         info.psn_online_id = nil
-        withUnsafeMutableBytes(of: &info.psn_account_id) { accountID.copyBytes(to: $0.bindMemory(to: UInt8.self)) }
+        withUnsafeMutableBytes(of: &info.psn_account_id) { _ = accountID.copyBytes(to: $0.bindMemory(to: UInt8.self)) }
         info.pin = pinValue
         info.console_pin = 0
 

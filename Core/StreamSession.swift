@@ -162,7 +162,7 @@ final class StreamSession {
     private func copy<T>(_ data: Data, into tuple: inout T) {
         withUnsafeMutableBytes(of: &tuple) { dst in
             dst.initializeMemory(as: UInt8.self, repeating: 0)
-            data.prefix(dst.count).copyBytes(to: dst.bindMemory(to: UInt8.self))
+            _ = data.prefix(dst.count).copyBytes(to: dst.bindMemory(to: UInt8.self))
         }
     }
 
