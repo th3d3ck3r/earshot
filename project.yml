@@ -1,0 +1,46 @@
+name: Earshot
+options:
+  bundleIdPrefix: app.earshot
+  deploymentTarget:
+    macOS: "15.0"
+settings:
+  base:
+    ARCHS: arm64
+    SWIFT_VERSION: "5.0"   # Swift 5 language mode; C callbacks are easier before strict concurrency
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+targets:
+  Earshot:
+    type: application
+    platform: macOS
+    sources:
+      - App
+      - Core
+      - Audio
+      - Input
+      - Stats
+      - Settings
+    info:
+      path: App/Info.plist
+      properties:
+        LSUIElement: true            # menu bar app, no Dock icon
+        CFBundleDisplayName: Earshot
+        NSMicrophoneUsageDescription: Earshot sends your voice to party chat when the microphone is turned on.
+        NSLocalNetworkUsageDescription: Earshot finds and connects to your PlayStation on the local network.
+        NSBonjourServices: []
+    entitlements:
+      path: App/Earshot.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.network.server: true
+        com.apple.security.device.audio-input: true
+        com.apple.security.device.usb: true
+        com.apple.security.device.bluetooth: true
+    settings:
+      base:
+        SWIFT_OBJC_BRIDGING_HEADER: Core/Earshot-Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/build/chiaki-install/include
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/build/chiaki-install/lib /opt/homebrew/lib /opt/homebrew/opt/openssl@3/lib
+        # libchiaki plus the static third-party libs its build produces (nanopb, jerasure,
+        # gf_complete, curl). Check build/chiaki-install/lib after build-chiaki.sh and adjust.
+        OTHER_LDFLAGS: -lchiaki -lnanopb -ljerasure -lgf_complete -lcurl -lopus -lssl -lcrypto -ljson-c -lminiupnpc -lz
