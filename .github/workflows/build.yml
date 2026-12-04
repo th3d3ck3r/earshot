@@ -1,0 +1,65 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Earshot.app (Apple Silicon)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Check out (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Toolchain info
+        run: |
+          sw_vers
+          uname -m
+          xcode-select -p
+          xcrun swiftc --version
+          xcrun --sdk macosx --show-sdk-version
+
+      - name: Submodule fingerprint
+        id: subs
+        run: echo "hash=$(git submodule status --recursive | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache private tools and native libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            .tools
+            build/deps
+            build/openssl-obj
+          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ steps.subs.outputs.hash }}-${{ hashFiles('scripts/bootstrap.sh', 'scripts/build-chiaki.sh') }}
+
+      - name: Build
+        run: ./scripts/build.sh
+
+      - name: Run tests
+        run: |
+          failed=0
+          for t in scripts/tests/*.sh; do
+            echo "::group::$t"
+            if "$t"; then echo "PASS $t"; else echo "::error::FAIL $t"; failed=1; fi
+            echo "::endgroup::"
+          done
+          exit $failed
+
+      - name: Package
+        if: always() && hashFiles('build/Earshot.app/Contents/MacOS/Earshot') != ''
+        run: |
+          ditto -c -k --keepParent build/Earshot.app "Earshot-$(cat VERSION)-${GITHUB_SHA::7}.zip"
+          ls -la *.zip
+
+      - name: Upload app
+        if: always() && hashFiles('build/Earshot.app/Contents/MacOS/Earshot') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Earshot-${{ github.sha }}
+          path: Earshot-*.zip
+          retention-days: 30
