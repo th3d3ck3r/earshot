@@ -14,6 +14,7 @@ Pre-alpha. Phase 0 (prove the idea on stock chiaki-ng) is next. See [docs/PLAN.m
 
 - Menu bar app with a small floating stats window (full, compact or pill mode)
 - Live stats with sparklines: round-trip ping, audio delay, jitter, packet loss
+- Live controller view (PS5 or PS4 style, matching what is connected): presses, stick positions, L2/R2 pressure
 - Adaptive audio jitter buffer: Tight / Balanced / Safe presets
 - Controllers via Apple's GameController framework: DualSense, DualShock 4, Xbox, MFi
 - Keyboard + mouse mapping (mouse drives the right stick; middle click or V = R3, Left Shift = L3)

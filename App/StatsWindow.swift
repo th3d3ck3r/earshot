@@ -3,7 +3,10 @@ import SwiftUI
 
 /// Floating, always-on-top stats window in full, compact or pill layout.
 struct StatsWindow: View {
-    let stats: StatsModel
+    let model: AppModel
+    private var stats: StatsModel { model.stats }
+    @AppStorage(Prefs.showController) private var showController = true
+    @AppStorage(Prefs.accentHex) private var accentHex = "#8AA4FF"
     @AppStorage(Prefs.statsLayout) private var layout = StatsLayout.full.rawValue
     @AppStorage(Prefs.windowOpacity) private var opacity = 0.96
     @AppStorage(Prefs.statsOnTop) private var onTop = true
@@ -39,6 +42,11 @@ struct StatsWindow: View {
                     Sparkline(values: m.history, color: m.health.color)
                 }
                 .padding(.vertical, 10)
+            }
+            if showController {
+                Divider()
+                ControllerView(state: model.liveState, kind: model.controllerKind, accent: Color(hex: accentHex))
+                    .padding(.top, 10)
             }
         }
         .padding(16)

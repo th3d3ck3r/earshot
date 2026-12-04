@@ -21,7 +21,7 @@ struct EarshotApp: App {
         .menuBarExtraStyle(.window)
 
         Window("Latency", id: "stats") {
-            StatsWindow(stats: model.stats)
+            StatsWindow(model: model)
                 .tint(Color(hex: accentHex))
                 .preferredColorScheme(scheme)
         }

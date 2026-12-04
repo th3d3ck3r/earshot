@@ -23,6 +23,7 @@ enum Prefs {
     static let rumbleEnabled = "rumbleEnabled"
     static let feedbackIntensity = "feedbackIntensity"
     static let psnAccountID = "psnAccountID"
+    static let showController = "showController"
 }
 
 extension Color {

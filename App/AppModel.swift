@@ -1,5 +1,7 @@
 import Foundation
+import GameController
 import Observation
+import QuartzCore
 
 enum ConnectionStatus: String { case idle = "Not connected", connecting = "Connecting…", streaming = "Streaming", error = "Error" }
 
@@ -11,6 +13,9 @@ final class AppModel: StreamSessionDelegate {
     var selected: ConsoleRecord?
     var lastError: String?
     let stats = StatsModel()
+    var liveState = ChiakiControllerState()
+    var controllerKind: ControllerKind = .keyboard
+    @ObservationIgnored private var lastDraw: CFTimeInterval = 0
 
     @ObservationIgnored let audio: AudioEngine
     @ObservationIgnored let input = InputManager()
@@ -27,7 +32,17 @@ final class AppModel: StreamSessionDelegate {
         audio = AudioEngine(preset: preset)
         consoles = ConsoleStore.load()
         selected = consoles.first
-        input.onStateChange = { [weak self] state in self?.session.send(state) }
+        input.onStateChange = { [weak self] state in
+            guard let self else { return }
+            self.session.send(state)   // every change goes to the console immediately
+            // The on-screen controller only needs ~60 updates a second.
+            let now = CACurrentMediaTime()
+            if now - self.lastDraw > 1.0 / 60 {
+                self.lastDraw = now
+                self.liveState = state
+                self.controllerKind = ControllerKind.detect(GCController.current)
+            }
+        }
         input.start()
         registration.onPaired = { [weak self] record in self?.add(record) }
     }

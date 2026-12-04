@@ -20,6 +20,7 @@ struct LookSettings: View {
     @AppStorage(Prefs.statsLayout) private var layout = StatsLayout.full.rawValue
     @AppStorage(Prefs.windowOpacity) private var opacity = 0.96
     @AppStorage(Prefs.statsOnTop) private var onTop = true
+    @AppStorage(Prefs.showController) private var showController = true
 
     var body: some View {
         Form {
@@ -39,6 +40,7 @@ struct LookSettings: View {
             Picker("Stats layout", selection: $layout) { ForEach(StatsLayout.allCases) { Text($0.rawValue).tag($0.rawValue) } }
             Slider(value: $opacity, in: 0.6...1) { Text("Window opacity") }
             Toggle("Keep stats window on top", isOn: $onTop)
+            Toggle("Show live controller in stats window", isOn: $showController)
         }
         .formStyle(.grouped)
     }
