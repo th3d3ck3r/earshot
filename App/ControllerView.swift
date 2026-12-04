@@ -69,7 +69,7 @@ struct ControllerView: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: kind.symbol).foregroundStyle(.secondary)
+                kindIcon
                 Text(kind.rawValue).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Text("L2 \(pct(state.l2_state))   R2 \(pct(state.r2_state))")
@@ -110,6 +110,18 @@ struct ControllerView: View {
         .frame(width: 300)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Live controller input")
+    }
+
+    /// Kenney's PS5 / PS4 controller icon for the connected pad; a system symbol otherwise.
+    @ViewBuilder private var kindIcon: some View {
+        switch kind {
+        case .ps5:
+            KenneyIconShape(pathData: KenneyIcon.playstation5Controller).fill(.secondary).frame(width: 20, height: 20)
+        case .ps4:
+            KenneyIconShape(pathData: KenneyIcon.playstation4Controller).fill(.secondary).frame(width: 20, height: 20)
+        default:
+            Image(systemName: kind.symbol).foregroundStyle(.secondary)
+        }
     }
 
     // MARK: Triggers and shoulders (system glyphs)
