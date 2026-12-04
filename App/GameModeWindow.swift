@@ -53,50 +53,65 @@ struct GameModeView: View {
     let model: AppModel
     let accent: Color
     let exit: () -> Void
+    @State private var meter = AudioMeter()
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            VStack(spacing: 26) {
-                VStack(spacing: 8) {
-                    Text("Game Mode is on").font(.title2.weight(.semibold))
-                    Text("macOS lowers AirPods and controller latency while this window stays full screen. Keep playing on your TV.")
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 520)
-                }
-                HStack(spacing: 48) {
-                    big("PING", model.stats.ping)
-                    big("AUDIO DELAY", model.stats.audioDelay)
-                }
-                Text(breakdown)
-                    .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+            VStack(spacing: 44) {
+                stats
                 ControllerView(state: model.liveState, kind: model.controllerKind, glyphs: model.glyphs, accent: accent)
-                    .scaleEffect(1.5)
-                    .frame(height: 340)
-                Button("Exit Game Mode", action: exit)
-                    .keyboardShortcut(.escape, modifiers: .command)
-                    .buttonStyle(.bordered)
-                Text("⌘⎋ also exits").font(.caption).foregroundStyle(.tertiary)
+                    .scaleEffect(1.8)
+                    .frame(width: 540, height: 420)
+                AudioMonitorView(meter: meter, accent: accent)
+                    .frame(width: 560)
             }
             .foregroundStyle(.white)
+
+            VStack {
+                Spacer()
+                Button(action: exit) {
+                    Text("⌘⎋  Exit Game Mode").font(.caption)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tertiary)
+                .keyboardShortcut(.escape, modifiers: .command)
+                .padding(.bottom, 24)
+            }
         }
         .preferredColorScheme(.dark)
         .tint(accent)
+        .onAppear { meter.start(model.audio) }
+        .onDisappear { meter.stop() }
     }
 
-    private var breakdown: String {
+    // MARK: Stats row
+
+    private var stats: some View {
         let s = model.stats
-        guard !s.deviceName.isEmpty else { return "" }
-        return "Earshot buffer \(Int(s.bufferMs)) ms  +  \(s.deviceName) \(Int(s.deviceMs)) ms"
+        return VStack(spacing: 10) {
+            HStack(spacing: 44) {
+                stat("PING", s.ping, decimals: 0)
+                stat("AUDIO DELAY", s.audioDelay, decimals: 0)
+                stat("JITTER", s.jitter, decimals: 1)
+                stat("LOSS", s.loss, decimals: 1)
+            }
+            if !s.deviceName.isEmpty {
+                Text("Audio delay = Earshot buffer \(Int(s.bufferMs)) ms + \(s.deviceName) \(Int(s.deviceMs)) ms")
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
+        }
     }
 
-    private func big(_ title: String, _ m: Metric) -> some View {
-        VStack(spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text("\(Int(m.current))").font(.system(size: 56, weight: .semibold)).monospacedDigit()
+    private func stat(_ title: String, _ m: Metric, decimals: Int) -> some View {
+        VStack(spacing: 6) {
+            Text(title).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).kerning(0.6)
+            Text(String(format: "%.\(decimals)f", m.current))
+                .font(.system(size: 34, weight: .semibold)).monospacedDigit()
                 .foregroundStyle(m.health.color)
-            + Text(" ms").font(.title3).foregroundStyle(.secondary)
+            + Text(" \(m.unit)").font(.callout).foregroundStyle(.secondary)
+            Sparkline(values: Array(m.history.suffix(120)), color: m.health.color)
+                .frame(width: 110)
         }
     }
 }

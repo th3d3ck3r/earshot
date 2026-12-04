@@ -15,6 +15,11 @@ final class AudioEngine {
     deinit { scratch.deallocate() }
     var volumeBoostDB: Float = 0 { didSet { engine.mainMixerNode.outputVolume = pow(10, volumeBoostDB / 20) } }
 
+    /// RMS level (0...1) of the most recent audio sent to the device, per channel.
+    /// Written on the render thread, read by the UI; a torn read only affects one frame of the meter.
+    private(set) var levelL: Float = 0
+    private(set) var levelR: Float = 0
+
     /// Core Audio UID of the chosen output; nil follows the system default.
     private(set) var selectedUID: String?
     /// The device audio is actually going to.
@@ -108,6 +113,15 @@ final class AudioEngine {
                 let dst = b.mData!.assumingMemoryBound(to: Float.self)
                 for f in 0..<frames { dst[f] = scratch[f * 2 + min(c, 1)] }
             }
+            // Levels for the audio monitor.
+            var sumL: Float = 0, sumR: Float = 0
+            for f in 0..<frames {
+                let l = scratch[f * 2], r = scratch[f * 2 + 1]
+                sumL += l * l; sumR += r * r
+            }
+            let n = Float(max(frames, 1))
+            self?.levelL = (sumL / n).squareRoot()
+            self?.levelR = (sumR / n).squareRoot()
             return noErr
         }
         source = node
