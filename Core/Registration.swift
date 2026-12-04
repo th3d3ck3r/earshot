@@ -18,10 +18,10 @@ final class Registration {
     var found: [FoundConsole] = []
     var state: State = .idle
 
-    @ObservationIgnored private let log = UnsafeMutablePointer<ChiakiLog>.allocate(capacity: 1)
-    @ObservationIgnored private let discovery = UnsafeMutablePointer<ChiakiDiscoveryService>.allocate(capacity: 1)
-    @ObservationIgnored private let regist = UnsafeMutablePointer<ChiakiRegist>.allocate(capacity: 1)
-    @ObservationIgnored private let broadcast = UnsafeMutablePointer<sockaddr_storage>.allocate(capacity: 1)
+    private let log = UnsafeMutablePointer<ChiakiLog>.allocate(capacity: 1)
+    private let discovery = UnsafeMutablePointer<ChiakiDiscoveryService>.allocate(capacity: 1)
+    private let regist = UnsafeMutablePointer<ChiakiRegist>.allocate(capacity: 1)
+    private let broadcast = UnsafeMutablePointer<sockaddr_storage>.allocate(capacity: 1)
     @ObservationIgnored private var discovering = false
     @ObservationIgnored private var registering = false
     @ObservationIgnored private var hostCString: UnsafeMutablePointer<CChar>?

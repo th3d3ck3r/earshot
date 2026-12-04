@@ -58,7 +58,7 @@ final class DualSenseFeedback {
             let zones = UInt16(b[0]) | UInt16(b[1]) << 8
             let start = zones.trailingZeroBitCount
             let end = 15 - zones.leadingZeroBitCount
-            trigger.setModeWeaponWithStartPosition(Float(start) / 9, endPosition: Float(end) / 9, resistiveStrength: Float(b[2] + 1) / 8 * k)
+            trigger.setModeWeaponWithStartPosition(Float(start) / 9, endPosition: Float(end) / 9, resistiveStrength: (Float(b[2]) + 1) / 8 * k)
         case 0x26: // vibration: zones, packed amplitude, frequency in byte 8
             let zones = UInt16(b[0]) | UInt16(b[1]) << 8
             let amp = Float((b[2] & 0x7) + 1) / 8
@@ -163,7 +163,7 @@ final class HapticsAudio {
             var name: Unmanaged<CFString>?
             var nameSize = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
             AudioObjectGetPropertyData(id, &nameAddr, 0, nil, &nameSize, &name)
-            if let n = name?.takeRetainedValue() as String?, n.localizedCaseInsensitiveContains("DualSense") { return id }
+            if let cf = name?.takeRetainedValue(), (cf as String).localizedCaseInsensitiveContains("DualSense") { return id }
         }
         return nil
     }

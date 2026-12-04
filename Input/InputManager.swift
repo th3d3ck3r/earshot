@@ -1,4 +1,5 @@
 import GameController
+import simd
 
 /// Turns controllers, keyboard and mouse into a ChiakiControllerState and sends
 /// it on every change.
@@ -25,9 +26,9 @@ final class InputManager {
         NotificationCenter.default.addObserver(forName: .GCMouseDidConnect, object: nil, queue: .main) { [weak self] n in
             if let m = n.object as? GCMouse { self?.attach(m) }
         }
-        GCController.current.map(attach)
-        GCKeyboard.coalesced.map(attach)
-        GCMouse.current.map(attach)
+        if let c = GCController.current { attach(c) }
+        if let k = GCKeyboard.coalesced { attach(k) }
+        if let m = GCMouse.current { attach(m) }
 
         // Mouse movement is relative: let the virtual stick return to centre.
         decayTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 250, repeats: true) { [weak self] _ in

@@ -9,7 +9,6 @@ func check(_ cond: Bool, _ name: String, file: String = #file, line: Int = #line
 
 func pcm(_ frames: Int, value: Int16 = 1000) -> [Int16] { Array(repeating: value, count: frames * 2) }
 let out = UnsafeMutablePointer<Float>.allocate(capacity: 4096 * 2)
-defer { out.deallocate() }
 
 // 1. Data in, same data out.
 do {

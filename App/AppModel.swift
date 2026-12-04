@@ -18,19 +18,23 @@ final class AppModel: StreamSessionDelegate {
     var glyphs = ControllerGlyphs()
     @ObservationIgnored private var lastDraw: CFTimeInterval = 0
 
-    @ObservationIgnored let audio: AudioEngine
-    @ObservationIgnored let input = InputManager()
-    @ObservationIgnored let feedback = DualSenseFeedback()
-    @ObservationIgnored private(set) lazy var session = StreamSession(audio: audio, feedback: feedback)
+    let audio: AudioEngine
+    let input = InputManager()
+    let feedback: DualSenseFeedback
+    let session: StreamSession
     let registration = Registration()
 
     var controllerName: String? { input.activeControllerName }
     var controllerBattery: Float? { input.batteryLevel }
 
     init() {
-        chiaki_lib_init()
+        _ = chiaki_lib_init()
         let preset = BufferPreset(rawValue: UserDefaults.standard.string(forKey: Prefs.bufferPreset) ?? "") ?? .tight
-        audio = AudioEngine(preset: preset)
+        let audio = AudioEngine(preset: preset)
+        let feedback = DualSenseFeedback()
+        self.audio = audio
+        self.feedback = feedback
+        self.session = StreamSession(audio: audio, feedback: feedback)
         consoles = ConsoleStore.load()
         selected = consoles.first
         input.onStateChange = { [weak self] state in

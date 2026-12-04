@@ -25,7 +25,7 @@ final class JitterBuffer {
 
     private(set) var targetMs: Double
     private(set) var underruns = 0
-    var preset: BufferPreset { didSet { lock.withLock { targetMs = preset.targetMs } } }
+    var preset: BufferPreset { didSet { lock.withLockUnchecked { targetMs = preset.targetMs } } }
 
     init(preset: BufferPreset, capacitySeconds: Double = 1) {
         self.preset = preset
@@ -34,7 +34,7 @@ final class JitterBuffer {
     }
 
     func configure(channels: Int, sampleRate: Double) {
-        lock.withLock {
+        lock.withLockUnchecked {
             self.channels = channels
             self.sampleRate = sampleRate
             readIndex = 0; count = 0
@@ -43,11 +43,11 @@ final class JitterBuffer {
 
     /// Current depth in milliseconds.
     var depthMs: Double {
-        lock.withLock { Double(count / max(channels, 1)) / sampleRate * 1000 }
+        lock.withLockUnchecked { Double(count / max(channels, 1)) / sampleRate * 1000 }
     }
 
     func write(_ pcm: UnsafePointer<Int16>, frames: Int) {
-        lock.withLock {
+        lock.withLockUnchecked {
             let samples = frames * channels
             for i in 0..<samples {
                 if count == ring.count { readIndex = (readIndex + 1) % ring.count; count -= 1 } // overflow: drop oldest
@@ -67,7 +67,7 @@ final class JitterBuffer {
     /// Fills `out` with `frames` interleaved frames; returns false on underrun (silence written).
     @discardableResult
     func read(into out: UnsafeMutablePointer<Float>, frames: Int, outChannels: Int) -> Bool {
-        lock.withLock {
+        lock.withLockUnchecked {
             let needed = frames * channels
             guard count >= needed else {
                 for i in 0..<(frames * outChannels) { out[i] = 0 }
@@ -89,7 +89,7 @@ final class JitterBuffer {
 
     /// Call about once a second: slowly shrinks an adaptive target back toward the preset.
     func relax() {
-        lock.withLock {
+        lock.withLockUnchecked {
             if preset.adaptive, targetMs > preset.targetMs { targetMs = max(preset.targetMs, targetMs - 1) }
         }
     }
