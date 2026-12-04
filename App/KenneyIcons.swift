@@ -24,8 +24,8 @@ struct KenneyIconShape: Shape {
     }
 }
 
-/// Minimal parser for absolute SVG path data using M, L, Q and Z, including
-/// implicit repeated coordinates (the subset Kenney's exported icons use).
+/// Minimal parser for absolute SVG path data using M, L, C, Q and Z, including
+/// implicit repeated coordinates (what Kenney's icons and the converted controller art use).
 enum SVGPathParser {
     private static var cache: [String: Path] = [:]
 
@@ -44,6 +44,13 @@ enum SVGPathParser {
                     // In SVG, extra pairs after M are treated as L.
                     if command == "M" && i == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
                     i += 2
+                }
+            case "C":
+                while i + 5 < numbers.count {
+                    path.addCurve(to: CGPoint(x: numbers[i + 4], y: numbers[i + 5]),
+                                  control1: CGPoint(x: numbers[i], y: numbers[i + 1]),
+                                  control2: CGPoint(x: numbers[i + 2], y: numbers[i + 3]))
+                    i += 6
                 }
             case "Q":
                 while i + 3 < numbers.count {

@@ -60,9 +60,8 @@ struct GameModeView: View {
             Color.black.ignoresSafeArea()
             VStack(spacing: 44) {
                 stats
-                ControllerView(state: model.liveState, kind: model.controllerKind, glyphs: model.glyphs, accent: accent)
-                    .scaleEffect(1.8)
-                    .frame(width: 540, height: 420)
+                ControllerView(state: model.liveState, kind: model.controllerKind, glyphs: model.glyphs,
+                               accent: accent, width: 560)
                 AudioMonitorView(meter: meter, accent: accent)
                     .frame(width: 560)
             }
