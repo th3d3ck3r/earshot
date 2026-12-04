@@ -45,7 +45,7 @@ struct StatsWindow: View {
             }
             if showController {
                 Divider()
-                ControllerView(state: model.liveState, kind: model.controllerKind, accent: Color(hex: accentHex))
+                ControllerView(state: model.liveState, kind: model.controllerKind, glyphs: model.glyphs, accent: Color(hex: accentHex))
                     .padding(.top, 10)
             }
         }

@@ -83,3 +83,8 @@ docs/           Plan and research notes
 ## Licence
 
 Earshot links chiaki-ng, which is licensed AGPL-3.0, so Earshot is licensed **AGPL-3.0-only** as well. See [LICENSE](LICENSE).
+
+## Credits
+
+- Button glyphs and controller icons in the design mockups: [Kenney Input Prompts](https://kenney.nl/assets/input-prompts) (CC0). The app itself uses Apple's SF Symbols via the GameController framework.
+- Remote Play protocol: [chiaki-ng](https://github.com/streetpea/chiaki-ng) (AGPL-3.0).

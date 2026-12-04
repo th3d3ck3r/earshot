@@ -1,3 +1,4 @@
+import AppKit
 import GameController
 import SwiftUI
 
@@ -10,56 +11,100 @@ enum ControllerKind: String {
         if pad is GCDualShockGamepad { return .ps4 }
         return .other
     }
+
+    var symbol: String {
+        switch self { case .keyboard: "keyboard"; default: "gamecontroller" }
+    }
 }
 
-/// An original, simplified controller drawing that mirrors live input:
-/// pressed buttons light up in the accent colour, triggers fill with pressure
-/// and show a percentage, sticks show position (and light up when clicked),
-/// and touchpad contacts appear as dots. Laid out in a fixed 300 x 200 space.
+/// Apple's own glyph names for the connected controller's buttons, read from
+/// GameController (`sfSymbolsName`), so they match the hardware and follow the
+/// player's button remapping. Falls back to the standard PlayStation-style names.
+struct ControllerGlyphs: Equatable {
+    var cross = "xmark.circle", circle = "circle.circle", square = "square.circle", triangle = "triangle.circle"
+    var l1 = "l1.rectangle.roundedbottom", r1 = "r1.rectangle.roundedbottom"
+    var l2 = "l2.rectangle.roundedtop", r2 = "r2.rectangle.roundedtop"
+
+    init() {}
+
+    init(_ controller: GCController?) {
+        guard let pad = controller?.extendedGamepad else { return }
+        cross = pad.buttonA.sfSymbolsName ?? cross
+        circle = pad.buttonB.sfSymbolsName ?? circle
+        square = pad.buttonX.sfSymbolsName ?? square
+        triangle = pad.buttonY.sfSymbolsName ?? triangle
+        l1 = pad.leftShoulder.sfSymbolsName ?? l1
+        r1 = pad.rightShoulder.sfSymbolsName ?? r1
+        l2 = pad.leftTrigger.sfSymbolsName ?? l2
+        r2 = pad.rightTrigger.sfSymbolsName ?? r2
+    }
+
+    /// The ".fill" variant when it exists (pressed state), else the plain symbol.
+    static func resolve(_ name: String, filled: Bool) -> String {
+        guard filled else { return name }
+        let key = name + ".fill"
+        if let cached = cache[key] { return cached }
+        let result = NSImage(systemSymbolName: key, accessibilityDescription: nil) != nil ? key : name
+        cache[key] = result
+        return result
+    }
+    private static var cache: [String: String] = [:]
+}
+
+/// Live controller view. The outline is an original drawing; button glyphs are
+/// Apple's system symbols. Pressed buttons light up in the accent colour, L2/R2
+/// glyphs fill from the bottom with pressure, sticks show position (and light
+/// up when clicked), and touchpad contacts appear as dots.
+/// Laid out in a fixed 300 x 212 space: glyph row on top, body below.
 struct ControllerView: View {
     let state: ChiakiControllerState
     let kind: ControllerKind
+    var glyphs = ControllerGlyphs()
     var accent: Color = .accentColor
 
+    private let bodyTop: CGFloat = 12
     private var ps4: Bool { kind == .ps4 }
     private func on(_ b: ChiakiControllerButton) -> Bool { state.buttons & b.rawValue != 0 }
 
     var body: some View {
         VStack(spacing: 6) {
-            HStack {
+            HStack(spacing: 6) {
+                Image(systemName: kind.symbol).foregroundStyle(.secondary)
                 Text(kind.rawValue).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Text("L2 \(pct(state.l2_state))   R2 \(pct(state.r2_state))")
                     .font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
             ZStack(alignment: .topLeading) {
-                // Triggers and shoulders sit behind the body's top edge.
-                trigger(state.l2_state, x: 52)
-                trigger(state.r2_state, x: 188)
-                shoulder(on(CHIAKI_CONTROLLER_BUTTON_L1), x: 58)
-                shoulder(on(CHIAKI_CONTROLLER_BUTTON_R1), x: 186)
+                // Top row: L2 L1 ... R1 R2
+                trigger(glyphs.l2, value: state.l2_state).position(x: 59, y: 17)
+                shoulder(glyphs.l1, pressed: on(CHIAKI_CONTROLLER_BUTTON_L1)).position(x: 95, y: 17)
+                shoulder(glyphs.r1, pressed: on(CHIAKI_CONTROLLER_BUTTON_R1)).position(x: 205, y: 17)
+                trigger(glyphs.r2, value: state.r2_state).position(x: 241, y: 17)
 
-                ControllerOutline(ps4: ps4)
-                    .fill(Color.primary.opacity(0.07))
-                    .overlay(ControllerOutline(ps4: ps4).stroke(Color.primary.opacity(0.28), lineWidth: 1.2))
-
-                touchpad
-                if ps4 {
-                    Capsule().fill(accent.opacity(0.85)).frame(width: 56, height: 3).position(x: 150, y: 35)
+                Group {
+                    ControllerOutline(ps4: ps4)
+                        .fill(Color.primary.opacity(0.07))
+                        .overlay(ControllerOutline(ps4: ps4).stroke(Color.primary.opacity(0.28), lineWidth: 1.2))
+                        .frame(width: 300, height: 200)
+                        .position(x: 150, y: 100)
+                    touchpad
+                    if ps4 {
+                        Capsule().fill(accent.opacity(0.85)).frame(width: 56, height: 3).position(x: 150, y: 36.5)
+                    }
+                    pill(on(CHIAKI_CONTROLLER_BUTTON_SHARE)).position(x: 96, y: 52)
+                    pill(on(CHIAKI_CONTROLLER_BUTTON_OPTIONS)).position(x: 204, y: 52)
+                    Circle().fill(fill(on(CHIAKI_CONTROLLER_BUTTON_PS)))
+                        .overlay(Circle().stroke(stroke(on(CHIAKI_CONTROLLER_BUTTON_PS)), lineWidth: 1))
+                        .frame(width: 14, height: 14).position(x: 150, y: 120)
+                    dpad.position(x: 68, y: 88)
+                    faceButtons.position(x: 232, y: 88)
+                    stick(x: state.left_x, y: state.left_y, pressed: on(CHIAKI_CONTROLLER_BUTTON_L3)).position(x: 110, y: 128)
+                    stick(x: state.right_x, y: state.right_y, pressed: on(CHIAKI_CONTROLLER_BUTTON_R3)).position(x: 190, y: 128)
                 }
-                pill(on(CHIAKI_CONTROLLER_BUTTON_SHARE)).position(x: 96, y: 52)
-                pill(on(CHIAKI_CONTROLLER_BUTTON_OPTIONS)).position(x: 204, y: 52)
-                Circle().fill(fill(on(CHIAKI_CONTROLLER_BUTTON_PS)))
-                    .overlay(Circle().stroke(stroke(on(CHIAKI_CONTROLLER_BUTTON_PS)), lineWidth: 1))
-                    .frame(width: 14, height: 14).position(x: 150, y: 120)
-
-                dpad.position(x: 68, y: 88)
-                faceButtons.position(x: 232, y: 88)
-
-                stick(x: state.left_x, y: state.left_y, pressed: on(CHIAKI_CONTROLLER_BUTTON_L3)).position(x: 110, y: 128)
-                stick(x: state.right_x, y: state.right_y, pressed: on(CHIAKI_CONTROLLER_BUTTON_R3)).position(x: 190, y: 128)
+                .offset(y: bodyTop)
             }
-            .frame(width: 300, height: 200)
+            .frame(width: 300, height: 212)
             .animation(.easeOut(duration: 0.06), value: state.buttons)
         }
         .frame(width: 300)
@@ -67,28 +112,26 @@ struct ControllerView: View {
         .accessibilityLabel("Live controller input")
     }
 
-    // MARK: Triggers and shoulders
+    // MARK: Triggers and shoulders (system glyphs)
 
-    private func trigger(_ value: UInt8, x: CGFloat) -> some View {
+    /// Outline glyph with the filled glyph rising from the bottom as pressure increases.
+    private func trigger(_ name: String, value: UInt8) -> some View {
         let p = CGFloat(value) / 255
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 10, bottomLeadingRadius: 3, bottomTrailingRadius: 3, topTrailingRadius: 10)
-        return ZStack(alignment: .bottom) {
-            shape.fill(Color.primary.opacity(0.08))
-            accent.opacity(0.85).frame(height: 22 * p)
-            Text(value == 0 ? "" : "\(Int(p * 100))")
-                .font(.system(size: 9, weight: .semibold)).monospacedDigit()
-                .foregroundStyle(p > 0.5 ? Color.white : Color.secondary)
-                .frame(maxHeight: .infinity)
+        return ZStack {
+            Image(systemName: name).foregroundStyle(.secondary)
+            Image(systemName: ControllerGlyphs.resolve(name, filled: true))
+                .foregroundStyle(accent)
+                .mask(alignment: .bottom) { Rectangle().frame(height: 30 * p) }
         }
-        .clipShape(shape)
-        .overlay(shape.stroke(Color.primary.opacity(0.25), lineWidth: 1))
-        .frame(width: 60, height: 22)
-        .offset(x: x, y: 0)
+        .font(.system(size: 24, weight: .medium))
+        .frame(width: 30, height: 30)
     }
 
-    private func shoulder(_ pressed: Bool, x: CGFloat) -> some View {
-        Capsule().fill(fill(pressed)).overlay(Capsule().stroke(stroke(pressed), lineWidth: 1))
-            .frame(width: 56, height: 7).offset(x: x, y: 24)
+    private func shoulder(_ name: String, pressed: Bool) -> some View {
+        Image(systemName: ControllerGlyphs.resolve(name, filled: pressed))
+            .font(.system(size: 24, weight: .medium))
+            .foregroundStyle(pressed ? AnyShapeStyle(accent) : AnyShapeStyle(.secondary))
+            .frame(width: 30, height: 30)
     }
 
     // MARK: Centre
@@ -122,53 +165,38 @@ struct ControllerView: View {
         Capsule().fill(fill(pressed)).overlay(Capsule().stroke(stroke(pressed), lineWidth: 1)).frame(width: 7, height: 15)
     }
 
-    // MARK: D-pad
+    // MARK: D-pad (system glyph: "dpad", or "dpad.<direction>.fill" when pressed)
 
     private var dpad: some View {
-        ZStack {
-            arm(on(CHIAKI_CONTROLLER_BUTTON_DPAD_UP), angle: 0)
-            arm(on(CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT), angle: 90)
-            arm(on(CHIAKI_CONTROLLER_BUTTON_DPAD_DOWN), angle: 180)
-            arm(on(CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT), angle: 270)
-        }
-        .frame(width: 50, height: 50)
+        let dir: String? =
+            on(CHIAKI_CONTROLLER_BUTTON_DPAD_UP) ? "up" :
+            on(CHIAKI_CONTROLLER_BUTTON_DPAD_DOWN) ? "down" :
+            on(CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT) ? "left" :
+            on(CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT) ? "right" : nil
+        return Image(systemName: dir.map { "dpad.\($0).fill" } ?? "dpad")
+            .symbolRenderingMode(.hierarchical)
+            .font(.system(size: 40, weight: .regular))
+            .foregroundStyle(dir == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(accent))
+            .frame(width: 50, height: 50)
     }
 
-    /// One D-pad arm, drawn pointing up and rotated into place.
-    private func arm(_ pressed: Bool, angle: Double) -> some View {
-        ZStack {
-            DpadArm().fill(fill(pressed))
-            DpadArm().stroke(stroke(pressed), lineWidth: 1)
-            Chevron().stroke(pressed ? Color.white : Color.secondary, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
-                .frame(width: 6, height: 4).offset(y: -15)
-        }
-        .frame(width: 50, height: 50)
-        .rotationEffect(.degrees(angle))
-    }
-
-    // MARK: Face buttons
+    // MARK: Face buttons (system glyphs)
 
     private var faceButtons: some View {
         ZStack {
-            face(on(CHIAKI_CONTROLLER_BUTTON_PYRAMID)) { Triangle().stroke(style: .init(lineWidth: 1.5, lineJoin: .round)).frame(width: 10, height: 9).offset(y: -0.5) }
-                .offset(y: -20)
-            face(on(CHIAKI_CONTROLLER_BUTTON_CROSS)) { XMark().stroke(style: .init(lineWidth: 1.5, lineCap: .round)).frame(width: 8, height: 8) }
-                .offset(y: 20)
-            face(on(CHIAKI_CONTROLLER_BUTTON_BOX)) { Rectangle().stroke(lineWidth: 1.5).frame(width: 8, height: 8) }
-                .offset(x: -20)
-            face(on(CHIAKI_CONTROLLER_BUTTON_MOON)) { Circle().stroke(lineWidth: 1.5).frame(width: 9, height: 9) }
-                .offset(x: 20)
+            face(glyphs.triangle, pressed: on(CHIAKI_CONTROLLER_BUTTON_PYRAMID)).offset(y: -20)
+            face(glyphs.cross, pressed: on(CHIAKI_CONTROLLER_BUTTON_CROSS)).offset(y: 20)
+            face(glyphs.square, pressed: on(CHIAKI_CONTROLLER_BUTTON_BOX)).offset(x: -20)
+            face(glyphs.circle, pressed: on(CHIAKI_CONTROLLER_BUTTON_MOON)).offset(x: 20)
         }
     }
 
-    private func face<S: View>(_ pressed: Bool, @ViewBuilder symbol: () -> S) -> some View {
-        ZStack {
-            Circle().fill(fill(pressed))
-            Circle().stroke(stroke(pressed), lineWidth: 1)
-            symbol().foregroundStyle(pressed ? Color.white : Color.secondary)
-        }
-        .frame(width: 22, height: 22)
-        .shadow(color: pressed ? accent.opacity(0.6) : .clear, radius: 5)
+    private func face(_ name: String, pressed: Bool) -> some View {
+        Image(systemName: ControllerGlyphs.resolve(name, filled: pressed))
+            .font(.system(size: 22, weight: .regular))
+            .foregroundStyle(pressed ? AnyShapeStyle(accent) : AnyShapeStyle(.secondary))
+            .shadow(color: pressed ? accent.opacity(0.6) : .clear, radius: 5)
+            .frame(width: 24, height: 24)
     }
 
     // MARK: Sticks
@@ -201,10 +229,10 @@ struct ControllerView: View {
     private func pct(_ v: UInt8) -> String { "\(Int(Double(v) / 255 * 100))%" }
 }
 
-// MARK: Shapes (original designs, 300 x 200 space)
+// MARK: Outline (original design, 300 x 200 space)
 
-/// Body outline: a wide top with two flared grips. The PS4 variant has slimmer,
-/// more angular grips.
+/// Body outline: a wide, nearly flat top with two flared grips. The PS4 variant
+/// has slimmer, more angular grips.
 struct ControllerOutline: Shape {
     var ps4: Bool
     func path(in r: CGRect) -> Path {
@@ -213,7 +241,7 @@ struct ControllerOutline: Shape {
         var path = Path()
         if ps4 {
             path.move(to: p(72, 30))
-            path.addCurve(to: p(228, 30), control1: p(100, 24), control2: p(200, 24))
+            path.addCurve(to: p(228, 30), control1: p(100, 27), control2: p(200, 27))
             path.addCurve(to: p(284, 132), control1: p(258, 38), control2: p(276, 84))
             path.addCurve(to: p(256, 188), control1: p(290, 166), control2: p(278, 190))
             path.addCurve(to: p(212, 152), control1: p(238, 186), control2: p(226, 168))
@@ -223,7 +251,7 @@ struct ControllerOutline: Shape {
             path.addCurve(to: p(72, 30), control1: p(24, 84), control2: p(42, 38))
         } else {
             path.move(to: p(70, 30))
-            path.addCurve(to: p(230, 30), control1: p(100, 22), control2: p(200, 22))
+            path.addCurve(to: p(230, 30), control1: p(100, 26), control2: p(200, 26))
             path.addCurve(to: p(290, 130), control1: p(262, 40), control2: p(282, 80))
             path.addCurve(to: p(262, 194), control1: p(296, 168), control2: p(282, 192))
             path.addCurve(to: p(222, 162), control1: p(244, 196), control2: p(232, 182))
@@ -236,40 +264,5 @@ struct ControllerOutline: Shape {
         }
         path.closeSubpath()
         return path
-    }
-}
-
-/// One D-pad arm in a 50 x 50 box, pointing up from the centre.
-struct DpadArm: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        let cx = r.midX, w: CGFloat = 15, top = r.minY + 2, inner = r.midY - 4
-        p.move(to: CGPoint(x: cx - w / 2, y: inner))
-        p.addLine(to: CGPoint(x: cx - w / 2, y: top + 3))
-        p.addQuadCurve(to: CGPoint(x: cx - w / 2 + 3, y: top), control: CGPoint(x: cx - w / 2, y: top))
-        p.addLine(to: CGPoint(x: cx + w / 2 - 3, y: top))
-        p.addQuadCurve(to: CGPoint(x: cx + w / 2, y: top + 3), control: CGPoint(x: cx + w / 2, y: top))
-        p.addLine(to: CGPoint(x: cx + w / 2, y: inner))
-        p.addLine(to: CGPoint(x: cx, y: inner + 5))
-        p.closeSubpath()
-        return p
-    }
-}
-
-struct Chevron: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in p.move(to: CGPoint(x: r.minX, y: r.maxY)); p.addLine(to: CGPoint(x: r.midX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)) }
-    }
-}
-
-struct Triangle: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in p.move(to: CGPoint(x: r.midX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY)); p.closeSubpath() }
-    }
-}
-
-struct XMark: Shape {
-    func path(in r: CGRect) -> Path {
-        Path { p in p.move(to: r.origin); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.move(to: CGPoint(x: r.maxX, y: r.minY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY)) }
     }
 }

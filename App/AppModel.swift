@@ -15,6 +15,7 @@ final class AppModel: StreamSessionDelegate {
     let stats = StatsModel()
     var liveState = ChiakiControllerState()
     var controllerKind: ControllerKind = .keyboard
+    var glyphs = ControllerGlyphs()
     @ObservationIgnored private var lastDraw: CFTimeInterval = 0
 
     @ObservationIgnored let audio: AudioEngine
@@ -41,6 +42,8 @@ final class AppModel: StreamSessionDelegate {
                 self.lastDraw = now
                 self.liveState = state
                 self.controllerKind = ControllerKind.detect(GCController.current)
+                let g = ControllerGlyphs(GCController.current)
+                if g != self.glyphs { self.glyphs = g }
             }
         }
         input.start()
