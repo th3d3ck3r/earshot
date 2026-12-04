@@ -21,7 +21,7 @@ final class Registration {
     @ObservationIgnored private let log = UnsafeMutablePointer<ChiakiLog>.allocate(capacity: 1)
     @ObservationIgnored private let discovery = UnsafeMutablePointer<ChiakiDiscoveryService>.allocate(capacity: 1)
     @ObservationIgnored private let regist = UnsafeMutablePointer<ChiakiRegist>.allocate(capacity: 1)
-    @ObservationIgnored private var broadcast = sockaddr_storage()
+    @ObservationIgnored private let broadcast = UnsafeMutablePointer<sockaddr_storage>.allocate(capacity: 1)
     @ObservationIgnored private var discovering = false
     @ObservationIgnored private var registering = false
     @ObservationIgnored private var hostCString: UnsafeMutablePointer<CChar>?
@@ -35,26 +35,25 @@ final class Registration {
     deinit {
         stopSearching()
         if registering { chiaki_regist_stop(regist); chiaki_regist_fini(regist) }
-        log.deallocate(); discovery.deallocate(); regist.deallocate()
+        log.deallocate(); discovery.deallocate(); regist.deallocate(); broadcast.deallocate()
     }
 
     // MARK: Discovery
 
     func startSearching() {
         guard !discovering else { return }
-        withUnsafeMutablePointer(to: &broadcast) { ptr in
-            ptr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { sin in
-                sin.pointee.sin_family = sa_family_t(AF_INET)
-                sin.pointee.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-                sin.pointee.sin_addr.s_addr = INADDR_BROADCAST
-            }
+        broadcast.initialize(to: sockaddr_storage())
+        broadcast.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { sin in
+            sin.pointee.sin_family = sa_family_t(AF_INET)
+            sin.pointee.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            sin.pointee.sin_addr.s_addr = in_addr_t(0xFFFF_FFFF) // 255.255.255.255
         }
         var options = ChiakiDiscoveryServiceOptions()
         options.hosts_max = 8
         options.host_drop_pings = 3
         options.ping_ms = 500
         options.ping_initial_ms = 100
-        options.send_addr = withUnsafeMutablePointer(to: &broadcast) { $0 }
+        options.send_addr = broadcast
         options.send_addr_size = MemoryLayout<sockaddr_in>.size
         options.cb = { hosts, count, user in
             guard let user else { return }

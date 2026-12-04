@@ -1,6 +1,6 @@
 .DS_Store
-/Vendor/
 /build/
+/.tools/
 /DerivedData/
 *.xcodeproj/
 *.xcworkspace/

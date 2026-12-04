@@ -1,0 +1,9 @@
+[submodule "Vendor/chiaki-ng"]
+	path = Vendor/chiaki-ng
+	url = https://github.com/streetpea/chiaki-ng.git
+[submodule "Vendor/opus"]
+	path = Vendor/opus
+	url = https://github.com/xiph/opus.git
+[submodule "Vendor/openssl"]
+	path = Vendor/openssl
+	url = https://github.com/openssl/openssl.git

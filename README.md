@@ -36,17 +36,33 @@ Headphones ◀── AudioEngine ◀── jitter buffer ◀── Opus decoder 
 ## Requirements
 
 - Apple Silicon Mac, macOS 15 or later
-- Xcode 16+, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Homebrew
+- Apple's Command Line Tools (`xcode-select --install`). Full Xcode is not needed.
+- About 6 GB free disk space for the first build
 - A PS4 or PS5 with Remote Play enabled, ideally on Ethernet
 
 ## Build
 
+Easiest: download the one-click builder, put it in an empty folder and double-click it.
+
+From a clone:
+
 ```sh
-./scripts/bootstrap.sh      # clones chiaki-ng at a pinned tag into Vendor/, installs brew deps
-./scripts/build-chiaki.sh   # builds libchiaki (arm64, no GUI, no video decoder)
-xcodegen generate           # creates Earshot.xcodeproj from project.yml
-open Earshot.xcodeproj
+git clone --recurse-submodules https://github.com/th3d3ck3r/earshot
+cd earshot
+./scripts/build.sh          # tools + OpenSSL + Opus + libchiaki + Earshot.app
+for t in scripts/tests/*.sh; do "$t"; done
+open build/Earshot.app
 ```
+
+`scripts/build.sh` runs three steps, each safe to re-run and incremental:
+
+| Script | Does |
+| --- | --- |
+| `scripts/bootstrap.sh` | Fetches submodules; installs CMake, Ninja and protobuf into a private `.tools/` venv (no Homebrew) |
+| `scripts/build-chiaki.sh` | Builds OpenSSL, Opus and libchiaki as static arm64 libraries |
+| `scripts/build-app.sh` | Compiles the Swift app with `swiftc` and signs it ad-hoc |
+
+`project.yml` is kept for anyone who prefers working in Xcode via XcodeGen.
 
 ## Repository layout
 
@@ -58,7 +74,9 @@ Input/          GameController, keyboard and mouse to controller state
 Feedback/       Adaptive triggers, rumble, DualSense haptics
 Stats/          Latency/jitter/loss model with rolling history
 Settings/       User preferences (@AppStorage)
-scripts/        Bootstrap and libchiaki build scripts
+scripts/        Build scripts; scripts/tests/ holds the test suite
+Tests/          Swift unit tests
+Vendor/         Submodules: chiaki-ng, Opus, OpenSSL (pinned)
 docs/           Plan and research notes
 ```
 

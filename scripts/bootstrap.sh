@@ -1,29 +1,44 @@
-#!/usr/bin/env bash
-# Fetch chiaki-ng at a pinned tag and install build dependencies.
+#!/bin/bash
+# Prepare build tools in a private folder (no Homebrew, nothing system-wide)
+# and fetch the pinned submodules (chiaki-ng, Opus, OpenSSL).
+#
+# Needs only Apple's Command Line Tools (xcode-select --install).
+# Tools go to $EARSHOT_TOOLS_DIR (default: <repo>/.tools). Safe to re-run.
+#
+# Lines starting with "::step::" are progress markers for the one-click builder.
 set -euo pipefail
 
-CHIAKI_TAG="${CHIAKI_TAG:-v1.10.0}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VENDOR="$ROOT/Vendor/chiaki-ng"
+TOOLS="${EARSHOT_TOOLS_DIR:-$ROOT/.tools}"
+VENV="$TOOLS/venv"
+# Pins: CMake 4 drops support for projects declaring very old minimum versions;
+# nanopb's generator breaks with protobuf 5+.
+PY_PACKAGES="cmake>=3.25,<4 ninja>=1.11,<2 protobuf>=4.21,<5"
+STAMP="$VENV/.earshot-packages"
 
-if [[ "$(uname -m)" != "arm64" ]]; then
-  echo "Earshot targets Apple Silicon only." >&2
+if [ "$(uname -m)" != "arm64" ]; then
+  echo "error: Earshot targets Apple Silicon (arm64) only." >&2
   exit 1
 fi
 
-if ! command -v brew >/dev/null; then
-  echo "Homebrew is required: https://brew.sh" >&2
-  exit 1
+echo "::step::Fetching submodules"
+cd "$ROOT"
+git submodule sync --recursive
+git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
+
+echo "::step::Preparing private build tools"
+if [ ! -x "$VENV/bin/python3" ]; then
+  /usr/bin/python3 -m venv "$VENV"
 fi
-
-brew install cmake ninja pkg-config openssl@3 opus json-c miniupnpc python@3 xcodegen
-python3 -m pip install --user --break-system-packages protobuf
-
-if [[ ! -d "$VENDOR" ]]; then
-  git clone --branch "$CHIAKI_TAG" --depth 1 --recurse-submodules \
-    https://github.com/streetpea/chiaki-ng.git "$VENDOR"
+if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP")" != "$PY_PACKAGES" ]; then
+  "$VENV/bin/python3" -m pip install --quiet --upgrade pip
+  # shellcheck disable=SC2086
+  "$VENV/bin/python3" -m pip install --quiet $PY_PACKAGES
+  echo "$PY_PACKAGES" > "$STAMP"
 else
-  echo "chiaki-ng already present at $VENDOR"
+  echo "Build tools already installed."
 fi
 
-echo "Done. Next: ./scripts/build-chiaki.sh"
+"$VENV/bin/cmake" --version | head -1
+"$VENV/bin/ninja" --version
+echo "Tools ready in $TOOLS"
