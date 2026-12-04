@@ -26,6 +26,18 @@ cd "$ROOT"
 git submodule sync --recursive
 git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
 
+# Fail early and clearly if any pinned submodule didn't arrive.
+missing=""
+[ -f "$ROOT/Vendor/chiaki-ng/CMakeLists.txt" ] || missing="$missing chiaki-ng"
+[ -f "$ROOT/Vendor/opus/CMakeLists.txt" ]      || missing="$missing opus"
+[ -f "$ROOT/Vendor/openssl/Configure" ]        || missing="$missing openssl"
+if [ -n "$missing" ]; then
+  echo "error: submodules missing after update:$missing" >&2
+  git submodule status >&2 || true
+  exit 1
+fi
+echo "Submodules present: chiaki-ng, opus, openssl"
+
 echo "::step::Preparing private build tools"
 if [ ! -x "$VENV/bin/python3" ]; then
   /usr/bin/python3 -m venv "$VENV"
