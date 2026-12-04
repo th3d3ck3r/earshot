@@ -7,9 +7,17 @@ on:
 
 jobs:
   build:
-    name: Build Earshot.app (Apple Silicon)
-    runs-on: macos-15
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            label: macOS 15 / Swift 6.1
+          - runner: xcode-27
+            label: macOS 27 / Xcode 27 / Swift 6.4
     steps:
       - name: Check out (with submodules)
         uses: actions/checkout@v4
@@ -23,6 +31,10 @@ jobs:
           xcode-select -p
           xcrun swiftc --version
           xcrun --sdk macosx --show-sdk-version
+          echo "### ${{ matrix.label }}" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          xcrun swiftc --version >> "$GITHUB_STEP_SUMMARY" 2>&1
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Submodule fingerprint
         id: subs
@@ -35,7 +47,7 @@ jobs:
           path: |
             .tools
             build/deps
-          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ steps.subs.outputs.hash }}-${{ hashFiles('scripts/bootstrap.sh', 'scripts/build-chiaki.sh') }}
+          key: deps-${{ matrix.runner }}-${{ runner.arch }}-${{ steps.subs.outputs.hash }}-${{ hashFiles('scripts/bootstrap.sh', 'scripts/build-chiaki.sh') }}
 
       - name: Build native libraries (OpenSSL, Opus, libevent, chiaki-ng)
         run: |
@@ -49,7 +61,7 @@ jobs:
           path: |
             .tools
             build/deps
-          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ steps.subs.outputs.hash }}-${{ hashFiles('scripts/bootstrap.sh', 'scripts/build-chiaki.sh') }}
+          key: deps-${{ matrix.runner }}-${{ runner.arch }}-${{ steps.subs.outputs.hash }}-${{ hashFiles('scripts/bootstrap.sh', 'scripts/build-chiaki.sh') }}
 
       - name: Build app
         run: ./scripts/build-app.sh
@@ -74,6 +86,6 @@ jobs:
         if: always() && hashFiles('build/Earshot.app/Contents/MacOS/Earshot') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Earshot-${{ github.sha }}
+          name: Earshot-${{ matrix.runner }}-${{ github.sha }}
           path: Earshot-*.zip
           retention-days: 30
