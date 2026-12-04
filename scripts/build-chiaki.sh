@@ -26,6 +26,12 @@ mkdir -p "$DEPS"
 
 commit_of() { git -C "$1" rev-parse HEAD; }
 
+# Never pick up Homebrew / MacPorts / /usr/local libraries or headers: everything
+# Earshot links is built here, pinned. (Without this, a Mac or CI runner with
+# Homebrew can mix in a different OpenSSL and fail to compile.)
+IGNORE_PREFIXES="/opt/homebrew;/usr/local;/opt/local"
+CMAKE_COMMON="-DCMAKE_IGNORE_PREFIX_PATH=$IGNORE_PREFIXES -DCMAKE_SYSTEM_IGNORE_PREFIX_PATH=$IGNORE_PREFIXES -DCMAKE_FIND_FRAMEWORK=LAST"
+
 # --- OpenSSL --------------------------------------------------------------
 OPENSSL_SRC="$ROOT/Vendor/openssl"
 OPENSSL_STAMP="$DEPS/.openssl-$(commit_of "$OPENSSL_SRC")"
@@ -52,7 +58,7 @@ OPUS_SRC="$ROOT/Vendor/opus"
 OPUS_STAMP="$DEPS/.opus-$(commit_of "$OPUS_SRC")"
 if [ ! -f "$OPUS_STAMP" ]; then
   echo "::step::Building Opus"
-  cmake -S "$OPUS_SRC" -B "$BUILD/opus-obj" -G Ninja \
+  cmake -S "$OPUS_SRC" -B "$BUILD/opus-obj" -G Ninja $CMAKE_COMMON \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_OSX_ARCHITECTURES=arm64 \
     -DCMAKE_OSX_SYSROOT="$SDK" \
@@ -73,7 +79,7 @@ LIBEVENT_SRC="$ROOT/Vendor/libevent"
 LIBEVENT_STAMP="$DEPS/.libevent-$(commit_of "$LIBEVENT_SRC")"
 if [ ! -f "$LIBEVENT_STAMP" ]; then
   echo "::step::Building libevent"
-  cmake -S "$LIBEVENT_SRC" -B "$BUILD/libevent-obj" -G Ninja \
+  cmake -S "$LIBEVENT_SRC" -B "$BUILD/libevent-obj" -G Ninja $CMAKE_COMMON \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_OSX_ARCHITECTURES=arm64 \
     -DCMAKE_OSX_SYSROOT="$SDK" \
@@ -105,7 +111,7 @@ fi
 echo "::step::Configuring chiaki-ng"
 CHIAKI_OBJ="$BUILD/chiaki"
 PREFIX="$BUILD/chiaki-install"
-cmake -S "$ROOT/Vendor/chiaki-ng" -B "$CHIAKI_OBJ" -G Ninja \
+cmake -S "$ROOT/Vendor/chiaki-ng" -B "$CHIAKI_OBJ" -G Ninja $CMAKE_COMMON \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_OSX_ARCHITECTURES=arm64 \
   -DCMAKE_OSX_SYSROOT="$SDK" \
